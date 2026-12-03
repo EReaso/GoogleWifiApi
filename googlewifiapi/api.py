@@ -1,6 +1,6 @@
 """Google Wifi API wrapper."""
 
-from typing import Any
+from typing import Any, NoReturn
 
 import aiohttp
 from yarl import URL
@@ -8,14 +8,21 @@ from yarl import URL
 from .const import DEFAULT_HOST, ENDPOINT
 from .exception import (
     GoogleWifiClientError,
+    GoogleWifiConnectionError,
     GoogleWifiDataValidationError,
     GoogleWifiException,
+    GoogleWifiHttpError,
+    GoogleWifiInvalidHostError,
+    GoogleWifiResponseError,
+    GoogleWifiSessionError,
+    GoogleWifiTimeoutError,
 )
 from .status import GoogleWifiStatus
 
-# Request failures other than TimeoutError. TimeoutError is an OSError, so it
-# has its own handler and is not listed here.
+# Built-in and aiohttp failures that a status request can raise.
 _REQUEST_ERRORS = (aiohttp.ClientError, OSError, ValueError, RuntimeError)
+_UNEXPECTED_MESSAGE = "Something went wrong while reading the router status."
+_REQUEST_MESSAGE = "Could not request status from the router."
 
 
 class GoogleWifiAPI:
@@ -38,32 +45,18 @@ class GoogleWifiAPI:
         """Get the latest data from the router."""
         try:
             raw_data = await self._fetch_raw_data()
-        except TimeoutError as err:
-            raise GoogleWifiClientError(
-                f"Timed out requesting status from {self._resource}."
-            ) from err
         except _REQUEST_ERRORS as err:
-            raise GoogleWifiClientError(
-                _client_error_message(self._resource, err)
-            ) from err
+            _raise_for_request_error(err)
 
         if not isinstance(raw_data, dict):
-            raise GoogleWifiDataValidationError(
-                "The router provided data that could not be validated. "
-                f"Raw data: {raw_data}"
-            )
+            raise GoogleWifiDataValidationError(raw_data)
 
         try:
             parsed = GoogleWifiStatus.from_dict(raw_data)
         except (LookupError, TypeError, ValueError) as err:
-            raise GoogleWifiDataValidationError(
-                "The router provided data that could not be validated. "
-                f"Raw data: {raw_data}"
-            ) from err
+            raise GoogleWifiDataValidationError(raw_data) from err
         except Exception as err:
-            raise GoogleWifiException(
-                f"Unexpected error while reading status from {self._resource}: {err}"
-            ) from err
+            raise GoogleWifiException(_UNEXPECTED_MESSAGE) from err
 
         self.raw_data = raw_data
         self.data = parsed
@@ -83,16 +76,12 @@ def _resource_for_host(host: str) -> URL:
         or not host.strip()
         or any(character.isspace() for character in host)
     ):
-        raise GoogleWifiClientError(
-            f"Host must be a non-empty hostname or IP address, got {host!r}."
-        )
+        raise GoogleWifiInvalidHostError(host)
 
     try:
         resource = URL(f"http://{host}{ENDPOINT}")
     except (TypeError, ValueError) as err:
-        raise GoogleWifiClientError(
-            f"Host {host!r} is not a valid address: {err}"
-        ) from err
+        raise GoogleWifiInvalidHostError(host) from err
 
     parsed_host = resource.host
     if (
@@ -104,20 +93,30 @@ def _resource_for_host(host: str) -> URL:
         or resource.user is not None
         or resource.password is not None
     ):
-        raise GoogleWifiClientError(f"Host {host!r} is not a valid address.")
+        raise GoogleWifiInvalidHostError(host)
 
     return resource
 
 
-def _client_error_message(resource: URL, err: BaseException) -> str:
-    """Describe a failed status request without dropping the underlying cause."""
-    if (
-        isinstance(err, aiohttp.ClientResponseError)
-        and not isinstance(err, aiohttp.ContentTypeError)
-        and err.status >= 400
+def _raise_for_request_error(err: BaseException) -> NoReturn:
+    """Raise the library error that matches a failed status request.
+
+    ``TimeoutError`` is an ``OSError``, so it is classified before connection
+    errors. ``ContentTypeError`` is a ``ClientResponseError``, so it is
+    classified before HTTP status errors.
+    """
+    if isinstance(err, TimeoutError):
+        raise GoogleWifiTimeoutError from err
+    if isinstance(err, aiohttp.InvalidURL):
+        raise GoogleWifiInvalidHostError(str(err)) from err
+    if isinstance(
+        err, (aiohttp.ContentTypeError, aiohttp.ClientPayloadError, ValueError)
     ):
-        return (
-            f"The router at {resource} returned HTTP {err.status} "
-            "while requesting status."
-        )
-    return f"Failed to fetch status from {resource}: {err}"
+        raise GoogleWifiResponseError from err
+    if isinstance(err, aiohttp.ClientResponseError) and err.status >= 400:
+        raise GoogleWifiHttpError(err.status) from err
+    if isinstance(err, RuntimeError) and "Session is closed" in str(err):
+        raise GoogleWifiSessionError from err
+    if isinstance(err, (aiohttp.ClientConnectionError, OSError)):
+        raise GoogleWifiConnectionError from err
+    raise GoogleWifiClientError(_REQUEST_MESSAGE) from err
