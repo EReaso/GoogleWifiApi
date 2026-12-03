@@ -10,4 +10,4 @@ class GoogleWifiDataValidationError(GoogleWifiException):
 
 
 class GoogleWifiClientError(GoogleWifiException):
-    """Raised when the connection fails in some way."""
+    """Raised when the host, connection, timeout, or HTTP request fails."""

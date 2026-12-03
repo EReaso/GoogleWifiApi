@@ -1,7 +1,7 @@
 """Test that the API wrapper can fetch and interpret the router status."""
 
 from ipaddress import IPv4Address
-from typing import Any
+from typing import Any, cast
 from unittest.mock import patch
 
 import aiohttp
@@ -166,29 +166,78 @@ class TestApiUpdate:
             content_type="application/json",
         )
 
-        with pytest.raises(GoogleWifiClientError):
+        with pytest.raises(GoogleWifiClientError) as exc_info:
             await client.async_update()
+
+        assert exc_info.value.__cause__ is not None
+        assert str(exc_info.value)
 
     @pytest.mark.asyncio
     async def test_async_update_connection_error_raises_client_error(
         self, mock_unreachable: aioresponses, client: "GoogleWifiAPI"
     ) -> None:
         """Test that a connection failure raises a client error."""
-        with pytest.raises(GoogleWifiClientError):
+        with pytest.raises(GoogleWifiClientError) as exc_info:
             await client.async_update()
 
+        assert isinstance(exc_info.value.__cause__, aiohttp.ClientConnectionError)
+        assert str(exc_info.value)
+
     @pytest.mark.asyncio
-    async def test_async_update_timeout_raises_client_error(
+    async def test_async_update_server_timeout_raises_client_error(
         self, mock_aioresponse: aioresponses, client: "GoogleWifiAPI"
     ) -> None:
-        """Test that a request timeout raises a client error."""
+        """Test that an aiohttp server timeout raises a client error."""
         mock_aioresponse.get(
             RESOURCE_URL,
             exception=aiohttp.ServerTimeoutError("request timed out"),
         )
 
-        with pytest.raises(GoogleWifiClientError):
+        with pytest.raises(GoogleWifiClientError) as exc_info:
             await client.async_update()
+
+        assert isinstance(exc_info.value.__cause__, TimeoutError)
+        assert "Timed out" in str(exc_info.value)
+
+    @pytest.mark.asyncio
+    async def test_async_update_total_timeout_raises_client_error(
+        self, mock_aioresponse: aioresponses, client: GoogleWifiAPI
+    ) -> None:
+        """Test that a bare total-timeout TimeoutError is wrapped."""
+        mock_aioresponse.get(RESOURCE_URL, exception=TimeoutError("total timeout"))
+
+        with pytest.raises(GoogleWifiClientError) as exc_info:
+            await client.async_update()
+
+        assert isinstance(exc_info.value, GoogleWifiException)
+        assert isinstance(exc_info.value.__cause__, TimeoutError)
+        assert "Timed out" in str(exc_info.value)
+
+    @pytest.mark.asyncio
+    async def test_async_update_http_error_raises_client_error(
+        self, mock_aioresponse: aioresponses, client: GoogleWifiAPI
+    ) -> None:
+        """Test that a non-success HTTP status raises a client error."""
+        mock_aioresponse.get(RESOURCE_URL, status=500, payload={"error": "unavailable"})
+
+        with pytest.raises(GoogleWifiClientError) as exc_info:
+            await client.async_update()
+
+        assert "HTTP 500" in str(exc_info.value)
+        assert isinstance(exc_info.value.__cause__, aiohttp.ClientResponseError)
+
+    @pytest.mark.asyncio
+    async def test_async_update_closed_session_raises_client_error(self) -> None:
+        """Test that a closed session raises a client error."""
+        session = aiohttp.ClientSession()
+        await session.close()
+        client = GoogleWifiAPI(sess=session)
+
+        with pytest.raises(GoogleWifiClientError) as exc_info:
+            await client.async_update()
+
+        assert isinstance(exc_info.value.__cause__, RuntimeError)
+        assert "Session is closed" in str(exc_info.value)
 
     @pytest.mark.asyncio
     async def test_async_update_unexpected_error_raises_generic_exception(
@@ -202,6 +251,77 @@ class TestApiUpdate:
                 "googlewifiapi.status.GoogleWifiStatus.from_dict",
                 side_effect=RuntimeError("boom"),
             ),
-            pytest.raises(GoogleWifiException),
+            pytest.raises(GoogleWifiException) as exc_info,
         ):
             await client.async_update()
+
+        assert isinstance(exc_info.value.__cause__, RuntimeError)
+        assert "boom" in str(exc_info.value)
+        assert not isinstance(exc_info.value, GoogleWifiClientError)
+
+    @pytest.mark.asyncio
+    async def test_failed_validation_keeps_last_good_status(
+        self,
+        mock_aioresponse: aioresponses,
+        client: GoogleWifiAPI,
+        normal_response: dict[str, Any],
+    ) -> None:
+        """Test that a bad payload does not replace the previous status."""
+        mock_aioresponse.get(RESOURCE_URL, status=200, payload=normal_response)
+        await client.async_update()
+        previous = client.data
+
+        mock_aioresponse.get(RESOURCE_URL, status=200, payload={"nope": True})
+        with pytest.raises(GoogleWifiDataValidationError):
+            await client.async_update()
+
+        assert client.data is previous
+        assert client.raw_data == normal_response
+
+
+class TestApiHost:
+    """Tests for host values that cannot form a status URL."""
+
+    @pytest.mark.parametrize(
+        "host",
+        [
+            "",
+            "   ",
+            "1.1.1.1:abc",
+            "::1",
+            "http://192.168.86.1",
+            "192.168.86.1/extra",
+            "192.168.86.1?x=1",
+            "user:pass@192.168.86.1",
+            "not a host",
+        ],
+    )
+    def test_invalid_host_raises_client_error(self, host: str) -> None:
+        """Test that an unusable host is a library error, not a built-in."""
+        with pytest.raises(GoogleWifiClientError) as exc_info:
+            GoogleWifiAPI(host)
+
+        assert isinstance(exc_info.value, GoogleWifiException)
+        assert str(exc_info.value)
+
+    def test_non_string_host_raises_client_error(self) -> None:
+        """Test that a non-string host raises a client error."""
+        with pytest.raises(GoogleWifiClientError):
+            GoogleWifiAPI(cast(str, None))
+
+    @pytest.mark.asyncio
+    async def test_host_with_port_is_accepted(
+        self, session: aiohttp.ClientSession
+    ) -> None:
+        """Test that a host may include a numeric port."""
+        client = GoogleWifiAPI("127.0.0.1:9", sess=session)
+
+        assert str(client._resource) == "http://127.0.0.1:9/api/v1/status"
+
+    @pytest.mark.asyncio
+    async def test_ipv6_host_is_accepted(self, session: aiohttp.ClientSession) -> None:
+        """Test that a bracketed IPv6 host is accepted."""
+        client = GoogleWifiAPI("[::1]", sess=session)
+
+        assert client._resource.host == "::1"
+        assert str(client._resource) == "http://[::1]/api/v1/status"

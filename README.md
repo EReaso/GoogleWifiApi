@@ -63,8 +63,9 @@ fields use Python names such as `software_version`, `gateway_ip_address`, and
 
 All library errors inherit from `GoogleWifiException`:
 
-- `GoogleWifiClientError` indicates a request, connection, timeout, or JSON
-  decoding failure.
+- `GoogleWifiClientError` indicates an invalid host, connection failure,
+  timeout, HTTP error, or JSON decoding failure. The message includes the
+  underlying reason.
 - `GoogleWifiDataValidationError` indicates that the response does not match
   the expected status schema.
 
