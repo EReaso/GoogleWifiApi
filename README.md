@@ -1,5 +1,6 @@
 # googlewifiapi
 
+[![CI](https://github.com/EReaso/GoogleWifiApi/actions/workflows/ci.yml/badge.svg)](https://github.com/EReaso/GoogleWifiApi/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/EReaso/GoogleWifiApi/graph/badge.svg)](https://codecov.io/gh/EReaso/GoogleWifiApi)
 
 An asynchronous Python client for reading status from the local JSON API exposed
