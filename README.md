@@ -1,5 +1,7 @@
 # googlewifiapi
 
+[![codecov](https://codecov.io/gh/EReaso/GoogleWifiApi/graph/badge.svg)](https://codecov.io/gh/EReaso/GoogleWifiApi)
+
 An asynchronous Python client for reading status from the local JSON API exposed
 by Google Wifi routers.
 The package is designed for integrations such as Home Assistant, but can be used by any Python application that needs router status data.
@@ -61,16 +63,31 @@ fields use Python names such as `software_version`, `gateway_ip_address`, and
 
 ## Errors
 
-All library errors inherit from `GoogleWifiException`:
+Every error inherits from `GoogleWifiException`. `str(error)` is a short
+message that can be shown to a person. The original failure is chained as
+`__cause__`.
 
-- `GoogleWifiClientError` indicates a request, connection, timeout, or JSON
-  decoding failure.
-- `GoogleWifiDataValidationError` indicates that the response does not match
-  the expected status schema.
+These request failures also inherit from `GoogleWifiClientError`:
+
+- `GoogleWifiInvalidHostError` means the host cannot form the status URL.
+  `host` is the rejected value.
+- `GoogleWifiTimeoutError` means the router did not respond in time.
+- `GoogleWifiConnectionError` means the router could not be reached.
+- `GoogleWifiHttpError` means the router returned an HTTP error status.
+  `status` is that code.
+- `GoogleWifiResponseError` means the body could not be read as JSON.
+- `GoogleWifiSessionError` means the supplied client session is closed.
+
+`GoogleWifiDataValidationError` means the JSON does not match the status
+schema. `raw_data` holds the payload and is left out of the message. Any other
+failure is a plain `GoogleWifiException`.
 
 ## Development
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Pytest reports coverage for `googlewifiapi`. CI uploads that report to [Codecov](https://codecov.io/gh/EReaso/GoogleWifiApi).
+
 
 ## License
 
