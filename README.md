@@ -70,15 +70,7 @@ All library errors inherit from `GoogleWifiException`:
 
 ## Development
 
-Install the development dependencies and run the checks with [uv](https://docs.astral.sh/uv/):
-
-```bash
-uv sync --group dev --group test
-uv run pytest
-uv run prek run --all-files
-```
-
-Pull requests target `main`. See [CONTRIBUTING.md](CONTRIBUTING.md) for what that branch requires.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

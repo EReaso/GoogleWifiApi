@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest a change to the client or the status model.
+description: Suggest a change to the client or status model.
 title: "feat: "
 labels:
   - enhancement
@@ -8,13 +8,13 @@ body:
     id: problem
     attributes:
       label: Problem
-      description: What you are trying to do with the router API, and what is missing.
+      description: What is missing.
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
       label: Proposal
-      description: The API or status field you have in mind, if you already have one.
+      description: The API or field you have in mind.
     validations:
       required: false
