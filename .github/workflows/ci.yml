@@ -1,7 +1,11 @@
 name: CI
 
 on:
+  # Pushes to a pull-request branch also emit pull_request, so an
+  # unrestricted push trigger runs this workflow twice for one commit.
   push:
+    branches:
+      - main
   pull_request:
 
 permissions:
