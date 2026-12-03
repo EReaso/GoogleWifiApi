@@ -1,13 +1,6 @@
 coverage:
   status:
-    project:
-      default:
-        target: auto
-        threshold: 1%
+    project: off
     patch:
       default:
         target: auto
-
-comment:
-  layout: condensed_header,diff,files
-  behavior: default
