@@ -1,0 +1,28 @@
+name: Bug report
+description: Something in googlewifiapi does not behave as documented.
+title: "bug: "
+labels:
+  - bug
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, and what you saw instead. Include the exception if there is one.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      description: The installed version, or the PyPI release you used.
+      placeholder: "0.1.3"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: A short snippet is enough. Leave out network passwords and session cookies.
+    validations:
+      required: false
