@@ -84,12 +84,7 @@ failure is a plain `GoogleWifiException`.
 
 ## Development
 
-Install the test dependencies and run the test suite with [uv](https://docs.astral.sh/uv/):
-
-```bash
-uv sync --group test
-uv run pytest
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Pytest reports coverage for `googlewifiapi`. CI uploads that report to [Codecov](https://codecov.io/gh/EReaso/GoogleWifiApi).
 
