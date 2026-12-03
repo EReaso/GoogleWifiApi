@@ -1,5 +1,7 @@
 # googlewifiapi
 
+[![codecov](https://codecov.io/gh/EReaso/GoogleWifiApi/graph/badge.svg)](https://codecov.io/gh/EReaso/GoogleWifiApi)
+
 An asynchronous Python client for reading status from the local JSON API exposed
 by Google Wifi routers.
 The package is designed for integrations such as Home Assistant, but can be used by any Python application that needs router status data.
@@ -88,6 +90,9 @@ Install the test dependencies and run the test suite with [uv](https://docs.astr
 uv sync --group test
 uv run pytest
 ```
+
+Pytest reports coverage for `googlewifiapi`. CI uploads that report to [Codecov](https://codecov.io/gh/EReaso/GoogleWifiApi).
+
 
 ## License
 
