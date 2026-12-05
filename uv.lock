@@ -139,17 +139,16 @@ wheels = [
 ]
 
 [[package]]
-name = "aiointercept"
-version = "1.0.0"
+name = "aioresponses"
+version = "0.7.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
-    { name = "multidict" },
-    { name = "yarl" },
+    { name = "packaging" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2c/88/0e6de3b67ecb42e8e4451f5f3c57ccb5f8e4b6cde657d197e22600dad4f0/aiointercept-1.0.0.tar.gz", hash = "sha256:99c52ba2d6c282f1e0cbeba2225279eca581cf24b6a3c893929bacf8774e8f70", size = 188546, upload-time = "2026-10-12T16:36:48.385Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/28/fb/e3f08af812b3e66fca511ea1babb9dfddeca5965dea2a4d13b6926e0b1c2/aioresponses-0.7.9.tar.gz", hash = "sha256:1dcfa28938fc006f046a98383a7c07ac180be7a492c1ed557f5cd7b0805357d3", size = 34072, upload-time = "2026-06-23T21:23:23.828Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6a/28/042b1a6e3e70043919cd197a5a99af0eec510d6d87a8ddb175c350590984/aiointercept-1.0.0-py3-none-any.whl", hash = "sha256:1c6b5543a611d29cc899f6c9b117ad61cb657dd2fb8c95ab8199cb8a5842b616", size = 20301, upload-time = "2026-10-12T16:36:47.208Z" },
+    { url = "https://files.pythonhosted.org/packages/71/55/4c77cda7e69c1ac81a32e6895a361e0da9350eb7835a2ddb161a37ef1ce9/aioresponses-0.7.9-py2.py3-none-any.whl", hash = "sha256:94f9617f841c5bd7ee088ed783284f2cf4e6acc85d3933d92fc2fc7bd572a1b0", size = 12832, upload-time = "2026-06-23T21:23:22.426Z" },
 ]
 
 [[package]]
@@ -432,7 +431,7 @@ dev = [
     { name = "ruff" },
 ]
 test = [
-    { name = "aiointercept" },
+    { name = "aioresponses" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
@@ -452,7 +451,7 @@ dev = [
     { name = "ruff", specifier = ">=0.9.0" },
 ]
 test = [
-    { name = "aiointercept", specifier = ">=1.0.0" },
+    { name = "aioresponses", specifier = ">=0.7.9" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-asyncio", specifier = ">=1.4.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },

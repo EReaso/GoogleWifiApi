@@ -1,66 +1,54 @@
 """Test fixtures for the API wrapper library."""
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Generator
 from typing import Any
 
 import aiohttp
 import pytest
-from aiointercept import aiointercept
-from yarl import URL
+from aioresponses import aioresponses
 
 from googlewifiapi.api import GoogleWifiAPI
-from googlewifiapi.const import ENDPOINT
+from googlewifiapi.const import DEFAULT_HOST, ENDPOINT
+
+RESOURCE_URL = f"http://{DEFAULT_HOST}{ENDPOINT}"
 
 
 @pytest.fixture
-async def intercepted() -> AsyncGenerator[aiointercept, None]:
-    """Serve router responses from a local aiohttp server."""
-    async with aiointercept() as mocked:
-        yield mocked
-
-
-@pytest.fixture
-def resource_url(intercepted: aiointercept) -> str:
-    """Return the status URL on the local test server."""
-    return f"{intercepted.server_url}{ENDPOINT}"
+def mock_aioresponse() -> Generator[aioresponses, None, None]:
+    """Activate aioresponses for the duration of a test."""
+    with aioresponses() as m:
+        yield m
 
 
 @pytest.fixture
 async def session() -> AsyncGenerator[aiohttp.ClientSession, None]:
-    """Provide a real aiohttp session."""
+    """Provide a real aiohttp session for aioresponses to intercept."""
     async with aiohttp.ClientSession() as s:
         yield s
 
 
 @pytest.fixture
-async def client(
-    session: aiohttp.ClientSession, intercepted: aiointercept
-) -> AsyncGenerator[GoogleWifiAPI, None]:
-    """Provide a GoogleWifiAPI instance pointed at the local test server."""
-    server = URL(intercepted.server_url)
-    assert server.host is not None
-    assert server.port is not None
-    yield GoogleWifiAPI(host=f"{server.host}:{server.port}", sess=session)
+async def client(session: aiohttp.ClientSession) -> AsyncGenerator[GoogleWifiAPI, None]:
+    """Provide a GoogleWifiAPI instance under test."""
+    yield GoogleWifiAPI(host=DEFAULT_HOST, sess=session)
 
 
 @pytest.fixture
 async def mock_success(
-    intercepted: aiointercept,
-    resource_url: str,
-    normal_response: dict[str, Any],
-) -> aiointercept:
+    mock_aioresponse: aioresponses, normal_response: dict[str, Any]
+) -> aioresponses:
     """Mock a successful API response."""
-    intercepted.get(resource_url, status=200, payload=normal_response)
-    return intercepted
+    mock_aioresponse.get(RESOURCE_URL, status=200, payload=normal_response)
+    return mock_aioresponse
 
 
 @pytest.fixture
-async def mock_unreachable(
-    intercepted: aiointercept, resource_url: str
-) -> aiointercept:
+async def mock_unreachable(mock_aioresponse: aioresponses) -> aioresponses:
     """Mock an unreachable API response."""
-    intercepted.get(resource_url, exception=True)
-    return intercepted
+    mock_aioresponse.get(
+        RESOURCE_URL, exception=aiohttp.ClientConnectionError("connection refused")
+    )
+    return mock_aioresponse
 
 
 @pytest.fixture

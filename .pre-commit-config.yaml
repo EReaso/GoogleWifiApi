@@ -18,4 +18,4 @@ repos:
     hooks:
       - id: mypy
         additional_dependencies:
-          ["aiohttp", "mashumaro", "pytest", "pytest-asyncio", "aiointercept"]
+          ["aiohttp", "mashumaro", "pytest", "pytest-asyncio", "aioresponses"]
