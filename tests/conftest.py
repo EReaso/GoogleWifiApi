@@ -1,6 +1,8 @@
 """Test fixtures for the API wrapper library."""
 
+import inspect
 from collections.abc import AsyncGenerator, Generator
+from types import SimpleNamespace
 from typing import Any
 
 import aiohttp
@@ -11,6 +13,32 @@ from googlewifiapi.api import GoogleWifiAPI
 from googlewifiapi.const import DEFAULT_HOST, ENDPOINT
 
 RESOURCE_URL = f"http://{DEFAULT_HOST}{ENDPOINT}"
+
+
+def _support_aiohttp_314_responses() -> None:
+    """Let aioresponses construct responses on aiohttp 3.14 and newer.
+
+    aiohttp 3.14 requires ``stream_writer``. aioresponses 0.7.9 still omits it.
+    A request that aioresponses has already finished has written nothing, so a
+    writer whose ``output_size`` is zero matches that state.
+    """
+    parameter = inspect.signature(aiohttp.ClientResponse.__init__).parameters.get(
+        "stream_writer"
+    )
+    if parameter is None or parameter.default is not inspect.Parameter.empty:
+        return
+
+    original_init = aiohttp.ClientResponse.__init__
+
+    def _init(self: aiohttp.ClientResponse, *args: Any, **kwargs: Any) -> None:
+        kwargs.setdefault("stream_writer", SimpleNamespace(output_size=0))
+        original_init(self, *args, **kwargs)
+
+    # aioresponses calls this constructor and cannot pass the new argument.
+    aiohttp.ClientResponse.__init__ = _init  # type: ignore[method-assign]
+
+
+_support_aiohttp_314_responses()
 
 
 @pytest.fixture
