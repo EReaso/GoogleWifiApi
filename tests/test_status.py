@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import aiohttp
 import pytest
-from aiointercept import aiointercept
+from aioresponses import aioresponses
 
 from googlewifiapi.api import GoogleWifiAPI
 from googlewifiapi.exception import (
@@ -21,6 +21,8 @@ from googlewifiapi.exception import (
     GoogleWifiTimeoutError,
 )
 from googlewifiapi.status import GoogleWifiStatus
+
+from .conftest import RESOURCE_URL
 
 
 def test_schema_validation(normal_response: dict[str, Any]) -> None:
@@ -124,7 +126,7 @@ class TestApiUpdate:
     @pytest.mark.asyncio
     async def test_async_update_success(
         self,
-        mock_success: aiointercept,
+        mock_success: aioresponses,
         client: GoogleWifiAPI,
         normal_response: dict[str, Any],
     ) -> None:
@@ -137,14 +139,13 @@ class TestApiUpdate:
     @pytest.mark.asyncio
     async def test_async_update_invalid_data_raises_validation_error(
         self,
-        intercepted: aiointercept,
-        resource_url: str,
+        mock_aioresponse: aioresponses,
         client: GoogleWifiAPI,
         normal_response: dict[str, Any],
     ) -> None:
         """Test that a response missing required fields raises a validation error."""
         broken_response = {k: v for k, v in normal_response.items() if k != "wan"}
-        intercepted.get(resource_url, status=200, payload=broken_response)
+        mock_aioresponse.get(RESOURCE_URL, status=200, payload=broken_response)
 
         with pytest.raises(GoogleWifiDataValidationError) as exc_info:
             await client.async_update()
@@ -155,15 +156,10 @@ class TestApiUpdate:
 
     @pytest.mark.asyncio
     async def test_async_update_empty_response_raises_validation_error(
-        self,
-        intercepted: aiointercept,
-        resource_url: str,
-        client: GoogleWifiAPI,
+        self, mock_aioresponse: aioresponses, client: GoogleWifiAPI
     ) -> None:
         """Test that an empty/null response body raises a validation error."""
-        intercepted.get(
-            resource_url, status=200, body="", content_type="application/json"
-        )
+        mock_aioresponse.get(RESOURCE_URL, status=200, payload=None)
 
         with pytest.raises(GoogleWifiDataValidationError) as exc_info:
             await client.async_update()
@@ -173,14 +169,11 @@ class TestApiUpdate:
 
     @pytest.mark.asyncio
     async def test_async_update_invalid_json_raises_client_error(
-        self,
-        intercepted: aiointercept,
-        resource_url: str,
-        client: "GoogleWifiAPI",
+        self, mock_aioresponse: aioresponses, client: "GoogleWifiAPI"
     ) -> None:
         """Test that a non-JSON response body raises a client error."""
-        intercepted.get(
-            resource_url,
+        mock_aioresponse.get(
+            RESOURCE_URL,
             status=200,
             body="not valid json{{{",
             content_type="application/json",
@@ -198,14 +191,11 @@ class TestApiUpdate:
 
     @pytest.mark.asyncio
     async def test_async_update_html_response_raises_response_error(
-        self,
-        intercepted: aiointercept,
-        resource_url: str,
-        client: GoogleWifiAPI,
+        self, mock_aioresponse: aioresponses, client: GoogleWifiAPI
     ) -> None:
         """Test that a non-JSON content type raises a response error."""
-        intercepted.get(
-            resource_url,
+        mock_aioresponse.get(
+            RESOURCE_URL,
             status=200,
             body="<html>nope</html>",
             content_type="text/html",
@@ -219,7 +209,7 @@ class TestApiUpdate:
 
     @pytest.mark.asyncio
     async def test_async_update_connection_error_raises_client_error(
-        self, mock_unreachable: aiointercept, client: "GoogleWifiAPI"
+        self, mock_unreachable: aioresponses, client: "GoogleWifiAPI"
     ) -> None:
         """Test that a connection failure raises a connection error."""
         with pytest.raises(GoogleWifiConnectionError) as exc_info:
@@ -231,17 +221,15 @@ class TestApiUpdate:
 
     @pytest.mark.asyncio
     async def test_async_update_server_timeout_raises_client_error(
-        self, client: "GoogleWifiAPI"
+        self, mock_aioresponse: aioresponses, client: "GoogleWifiAPI"
     ) -> None:
         """Test that an aiohttp server timeout raises a timeout error."""
-        with (
-            patch.object(
-                client.sess,
-                "get",
-                side_effect=aiohttp.ServerTimeoutError("request timed out"),
-            ),
-            pytest.raises(GoogleWifiTimeoutError) as exc_info,
-        ):
+        mock_aioresponse.get(
+            RESOURCE_URL,
+            exception=aiohttp.ServerTimeoutError("request timed out"),
+        )
+
+        with pytest.raises(GoogleWifiTimeoutError) as exc_info:
             await client.async_update()
 
         assert str(exc_info.value) == "The router did not respond in time."
@@ -250,21 +238,12 @@ class TestApiUpdate:
 
     @pytest.mark.asyncio
     async def test_async_update_total_timeout_raises_client_error(
-        self, client: GoogleWifiAPI
+        self, mock_aioresponse: aioresponses, client: GoogleWifiAPI
     ) -> None:
-        """Test that a bare total-timeout TimeoutError is wrapped.
+        """Test that a bare total-timeout TimeoutError is wrapped."""
+        mock_aioresponse.get(RESOURCE_URL, exception=TimeoutError("total timeout"))
 
-        aiointercept can only close the connection. A client timeout is raised
-        by the session before a response exists, so the session method is patched.
-        """
-        with (
-            patch.object(
-                client.sess,
-                "get",
-                side_effect=TimeoutError("total timeout"),
-            ),
-            pytest.raises(GoogleWifiTimeoutError) as exc_info,
-        ):
+        with pytest.raises(GoogleWifiTimeoutError) as exc_info:
             await client.async_update()
 
         assert isinstance(exc_info.value, GoogleWifiException)
@@ -273,13 +252,10 @@ class TestApiUpdate:
 
     @pytest.mark.asyncio
     async def test_async_update_http_error_raises_client_error(
-        self,
-        intercepted: aiointercept,
-        resource_url: str,
-        client: GoogleWifiAPI,
+        self, mock_aioresponse: aioresponses, client: GoogleWifiAPI
     ) -> None:
         """Test that a non-success HTTP status raises an HTTP error."""
-        intercepted.get(resource_url, status=500, payload={"error": "unavailable"})
+        mock_aioresponse.get(RESOURCE_URL, status=500, payload={"error": "unavailable"})
 
         with pytest.raises(GoogleWifiHttpError) as exc_info:
             await client.async_update()
@@ -306,7 +282,7 @@ class TestApiUpdate:
     @pytest.mark.asyncio
     async def test_async_update_unexpected_error_raises_generic_exception(
         self,
-        mock_success: aiointercept,
+        mock_success: aioresponses,
         client: GoogleWifiAPI,
     ) -> None:
         """Test unexpected schema parsing failure raises generic exception."""
@@ -331,17 +307,16 @@ class TestApiUpdate:
     @pytest.mark.asyncio
     async def test_failed_validation_keeps_last_good_status(
         self,
-        intercepted: aiointercept,
-        resource_url: str,
+        mock_aioresponse: aioresponses,
         client: GoogleWifiAPI,
         normal_response: dict[str, Any],
     ) -> None:
         """Test that a bad payload does not replace the previous status."""
-        intercepted.get(resource_url, status=200, payload=normal_response)
+        mock_aioresponse.get(RESOURCE_URL, status=200, payload=normal_response)
         await client.async_update()
         previous = client.data
 
-        intercepted.get(resource_url, status=200, payload={"nope": True})
+        mock_aioresponse.get(RESOURCE_URL, status=200, payload={"nope": True})
         with pytest.raises(GoogleWifiDataValidationError):
             await client.async_update()
 
